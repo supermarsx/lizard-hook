@@ -3,6 +3,16 @@ name: ci
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '.github/workflows/docs.yml'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/pull_request_template.md'
+      - 'readme.md'
+      - 'security.md'
+      - 'contributing.md'
+      - 'code_of_conduct.md'
+      - 'lizard.json.sample'
   pull_request:
 
 jobs:
