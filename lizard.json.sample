@@ -1,80 +1,26 @@
 {
-  // Enable or disable the overlay entirely (default: true)
   "enabled": true,
-
-  // Mute all audio output (default: false)
   "mute": false,
-
-  // Maximum simultaneous sound playbacks (default: 16)
   "max_concurrent_playbacks": 16,
-  // Legacy setting `sound_cooldown_ms` is deprecated and ignored; remove it
-  // from existing configs to rely on voice pooling and max_concurrent_playbacks.
-
-  // Limit on badge spawns per second and maximum badges visible at once
-  // (oldest badges are dropped when exceeded, default: 12)
   "badges_per_second_max": 12,
-
-  // Minimum badge size in pixels (default: 60)
   "badge_min_px": 60,
-
-  // Maximum badge size in pixels (default: 108)
   "badge_max_px": 108,
-
-  // Pause when a fullscreen window is detected (default: true)
   "fullscreen_pause": true,
-
-  // Processes to exclude from triggering badges or sounds (match executable name, no extension)
   "exclude_processes": [],
-
-  // Ignore injected or synthetic key events (default: true)
   "ignore_injected": true,
-
-  // Path to external sound file; omit or set to an empty string to use the
-  // embedded asset
   "sound_path": "",
-
-  // Path to external emoji atlas image; matching `<emoji_path>.json` or an
-  // `emoji_atlas.json` in the same directory provides sprite coordinates. Omit
-  // or set to an empty string to use embedded assets.
   "emoji_path": "",
-
-  // Audio backend selection (default: "miniaudio")
   "audio_backend": "miniaudio",
-
-  // Strategy for placing badges ("random_screen" or other future strategies)
   "badge_spawn_strategy": "random_screen",
-
-  // Frame timing: "auto" uses the display refresh rate; "fixed" uses the
-  // `fps_fixed` value below (default: "auto")
   "fps_mode": "auto",
-
-  // FPS value when using "fixed" mode (default: 60)
   "fps_fixed": 60,
-
-  // Output volume as a percentage (0-100, default: 65)
   "volume_percent": 65,
-
-  // DPI scaling mode (e.g., "per_monitor_v2", default: "per_monitor_v2")
   "dpi_scaling_mode": "per_monitor_v2",
-
-  // Logging verbosity ("trace", "debug", "info", "warn", "error", default: "info")
   "logging_level": "info",
-
-  // Log file path (default: config directory)
   "logging_path": "",
-
-  // Asynchronous logging queue size (default: 8192)
   "logging_queue_size": 8192,
-
-  // Number of asynchronous logging worker threads (default: 1)
   "logging_worker_count": 1,
-
-  // Simple emoji list. Only used if `emoji_weighted` is absent.
-  "emoji": ["🦎"],
-
-  // Weighted emoji selection. If present, overrides `emoji`.
-  // "emoji_weighted": {
-  //   "🦎": 0.7,
-  //   "🐊": 0.3
-  // }
+  "emoji": [
+    "🦎"
+  ]
 }
