@@ -87,7 +87,7 @@ TEST_CASE("start fails when XRecordAllocRange fails", "[hook]") {
     REQUIRE_FALSE(hook_instance->start());
     REQUIRE(called);
   } else {
-    SUCCEED("X display unavailable; skipping test");
+    SKIP("X display unavailable; backend behavior not tested");
   }
 }
 #endif
@@ -101,7 +101,7 @@ TEST_CASE("start and stop succeed without activity", "[hook]") {
     hook_instance->stop();
     SUCCEED();
   } else {
-    SUCCEED("start failed; skipping");
+    SKIP("Input backend unavailable; live desktop behavior not tested");
   }
 }
 

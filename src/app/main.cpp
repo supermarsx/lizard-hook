@@ -184,8 +184,7 @@ int main(int argc, char **argv) {
 #endif
       },
       [&]() { running = false; }};
-  lizard::platform::init_tray(tray_state, tray_callbacks);
-
+  std::atomic<bool> input_ready{false};
   bool ctrl_down = false;
   bool shift_down = false;
   bool f9_down = false;
@@ -193,6 +192,9 @@ int main(int argc, char **argv) {
   bool f11_down = false;
   auto hook = hook::KeyboardHook::create(
       [&](int key, bool pressed) {
+        if (!input_ready.load()) {
+          return;
+        }
         if (key == KEY_CTRL_L || key == KEY_CTRL_R) {
           ctrl_down = pressed;
         } else if (key == KEY_SHIFT_L || key == KEY_SHIFT_R) {
@@ -256,7 +258,20 @@ int main(int argc, char **argv) {
         }
       },
       cfg);
-  hook->start();
+  if (!hook || !hook->start()) {
+    constexpr auto message = "Keyboard effects unavailable: the input backend did not start.";
+    spdlog::error(message);
+    std::cerr << message << '\n';
+    fullscreen_thread.request_stop();
+    overlay_thread.request_stop();
+    fullscreen_thread.join();
+    overlay_thread.join();
+    overlay.shutdown();
+    engine.shutdown();
+    return EXIT_FAILURE;
+  }
+  lizard::platform::init_tray(tray_state, tray_callbacks);
+  input_ready = true;
 
   std::jthread reload_thread([&](std::stop_token st) {
     std::mutex m;
