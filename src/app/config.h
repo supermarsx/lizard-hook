@@ -11,6 +11,8 @@
 #include <unordered_map>
 #include <vector>
 
+#include "reload_signal.h"
+
 namespace lizard::app {
 
 class Config {
@@ -48,7 +50,7 @@ public:
   std::filesystem::path logging_path() const;
 
   void reload();
-  std::condition_variable &reload_cv() { return reload_cv_; }
+  bool wait_for_reload(std::stop_token stop) { return reload_signal_.wait(stop); }
   static std::filesystem::path user_config_path();
 
 private:
@@ -59,9 +61,9 @@ private:
   std::filesystem::file_time_type last_write_{};
   std::jthread watcher_;
   std::chrono::milliseconds interval_;
-  std::condition_variable cv_;
+  std::condition_variable_any cv_;
   std::mutex cv_mutex_;
-  std::condition_variable reload_cv_;
+  ReloadSignal reload_signal_;
 
   // config values
   bool enabled_{true};

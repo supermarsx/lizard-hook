@@ -38,7 +38,7 @@ Config::Config(std::filesystem::path executable_dir, std::optional<std::filesyst
   watcher_ = std::jthread([this](std::stop_token st) {
     std::unique_lock lk(cv_mutex_);
     while (!st.stop_requested()) {
-      cv_.wait_for(lk, interval_, [&] { return st.stop_requested(); });
+      cv_.wait_for(lk, st, interval_, [] { return false; });
       if (st.stop_requested()) {
         break;
       }
@@ -52,7 +52,7 @@ Config::Config(std::filesystem::path executable_dir, std::optional<std::filesyst
       if (current != last_write_) {
         last_write_ = current;
         load(lock);
-        reload_cv_.notify_all();
+        reload_signal_.notify();
       }
       lk.lock();
     }
@@ -61,7 +61,7 @@ Config::Config(std::filesystem::path executable_dir, std::optional<std::filesyst
 
 Config::~Config() {
   watcher_.request_stop();
-  cv_.notify_all();
+  watcher_.join();
 }
 
 void Config::reload() {
@@ -70,6 +70,7 @@ void Config::reload() {
   if (std::filesystem::exists(config_path_)) {
     last_write_ = std::filesystem::last_write_time(config_path_);
   }
+  reload_signal_.notify();
 }
 
 std::filesystem::path Config::user_config_path() {

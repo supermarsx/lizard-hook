@@ -1,6 +1,5 @@
 #include <atomic>
 #include <chrono>
-#include <condition_variable>
 #include <filesystem>
 #include <cstdlib>
 #include <optional>
@@ -238,7 +237,6 @@ int main(int argc, char **argv) {
             if (!f11_down) {
               f11_down = true;
               cfg.reload();
-              cfg.reload_cv().notify_all();
             }
             f11_down = true;
             return;
@@ -274,13 +272,7 @@ int main(int argc, char **argv) {
   input_ready = true;
 
   std::jthread reload_thread([&](std::stop_token st) {
-    std::mutex m;
-    std::unique_lock lk(m);
-    while (!st.stop_requested()) {
-      cfg.reload_cv().wait(lk);
-      if (st.stop_requested()) {
-        break;
-      }
+    while (cfg.wait_for_reload(st)) {
       engine.shutdown();
       engine.init(cfg.sound_path(), cfg.volume_percent(), cfg.audio_backend());
       overlay.refresh_from_config(cfg);
@@ -315,13 +307,17 @@ int main(int argc, char **argv) {
     std::this_thread::sleep_for(100ms);
   }
 
+  input_ready = false;
   reload_thread.request_stop();
   fullscreen_thread.request_stop();
-  overlay_thread.request_stop();
   hook->stop();
+  // Finish all updates and tray callbacks before releasing their targets.
+  reload_thread.join();
+  fullscreen_thread.join();
+  lizard::platform::shutdown_tray();
+  overlay_thread.request_stop();
   overlay_thread.join();
   overlay.shutdown();
   engine.shutdown();
-  lizard::platform::shutdown_tray();
   return 0;
 }

@@ -2,10 +2,9 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
-#include <condition_variable>
 #include <filesystem>
 #include <fstream>
-#include <mutex>
+#include <future>
 #include <spdlog/sinks/ringbuffer_sink.h>
 #include <spdlog/spdlog.h>
 
@@ -108,9 +107,11 @@ TEST_CASE("asset paths reset when removed or empty", "[config]") {
   };
 
   auto wait = [&](auto pred) {
-    std::mutex m;
-    std::unique_lock lk(m);
-    return cfg.reload_cv().wait_for(lk, 1s, pred);
+    auto until = std::chrono::steady_clock::now() + 1s;
+    while (!pred() && std::chrono::steady_clock::now() < until) {
+      std::this_thread::sleep_for(5ms);
+    }
+    return pred();
   };
 
   {
@@ -150,19 +151,30 @@ TEST_CASE("reloads on file change", "[config]") {
     std::filesystem::last_write_time(cfg_file, ts + 1s);
   };
 
-  auto wait = [&](auto pred) {
-    std::mutex m;
-    std::unique_lock lk(m);
-    return cfg.reload_cv().wait_for(lk, 1s, pred);
-  };
-
   {
     std::ofstream out(cfg_file);
     out << R"({"enabled":true})";
   }
   bump();
 
-  REQUIRE(wait([&] { return cfg.enabled(); }));
+  std::promise<bool> refresh_result;
+  auto refreshed = refresh_result.get_future();
+  std::jthread worker([&](std::stop_token stop) {
+    refresh_result.set_value(cfg.wait_for_reload(stop));
+  });
+  REQUIRE(refreshed.wait_for(1s) == std::future_status::ready);
+  REQUIRE(refreshed.get());
+  REQUIRE(cfg.enabled());
+
+  // A manual reload uses the same queued notification.
+  cfg.reload();
+  std::promise<bool> manual_result;
+  auto manual = manual_result.get_future();
+  std::jthread manual_worker([&](std::stop_token stop) {
+    manual_result.set_value(cfg.wait_for_reload(stop));
+  });
+  REQUIRE(manual.wait_for(1s) == std::future_status::ready);
+  REQUIRE(manual.get());
 
   std::filesystem::remove(cfg_file);
 }
@@ -237,4 +249,39 @@ TEST_CASE("logs warnings for adjusted values", "[config]") {
   REQUIRE(saw_volume);
 
   std::filesystem::remove(cfg_file);
+}
+
+TEST_CASE("reload signal preserves queued changes and cancels idle waits", "[config]") {
+  using namespace std::chrono_literals;
+  lizard::app::ReloadSignal signal;
+  signal.notify();
+  signal.notify();
+  std::promise<bool> queued_result;
+  auto queued = queued_result.get_future();
+  std::jthread first([&](std::stop_token stop) {
+    queued_result.set_value(signal.wait(stop));
+  });
+  REQUIRE(queued.wait_for(1s) == std::future_status::ready);
+  REQUIRE(queued.get());
+  first.join();
+
+  std::promise<void> entered;
+  std::promise<bool> result;
+  auto started = entered.get_future();
+  auto done = result.get_future();
+  std::jthread worker([&](std::stop_token stop) {
+    entered.set_value();
+    result.set_value(signal.wait(stop));
+  });
+  REQUIRE(started.wait_for(1s) == std::future_status::ready);
+  REQUIRE(done.wait_for(20ms) == std::future_status::timeout);
+  worker.request_stop();
+  REQUIRE(done.wait_for(1s) == std::future_status::ready);
+  REQUIRE_FALSE(done.get());
+
+  // A queued refresh must not run when stop arrived before the wait.
+  signal.notify();
+  std::stop_source stopped;
+  stopped.request_stop();
+  REQUIRE_FALSE(signal.wait(stopped.get_token()));
 }
